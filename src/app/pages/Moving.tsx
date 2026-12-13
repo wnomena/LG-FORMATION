@@ -18,7 +18,7 @@ import {
   DialogClose,
 } from "../components/ui/dialog";
 import { useEffect, useState } from "react";
-import { mockClients, mockMovings, type Moving as MovingType } from "../data/mockData";
+import { getClientStatus, mockClients, mockMovings, type Moving as MovingType } from "../data/mockData";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
 
 type MovingStatus = MovingType["status"];
@@ -303,8 +303,8 @@ export function Moving() {
                         <div>
                           <div className="flex items-center gap-2 mb-1">
                             <p className="font-semibold">{selectedClient.firstName} {selectedClient.lastName}</p>
-                            <Badge variant={selectedClient.status === "actif" ? "default" : selectedClient.status === "suspendu" ? "destructive" : "outline"}>
-                              {selectedClient.status}
+                            <Badge variant={getClientStatus(selectedClient.status_id).status === "actif" ? "default" : getClientStatus(selectedClient.status_id).status === "suspendu" ? "destructive" : "outline"}>
+                              {getClientStatus(selectedClient.status_id).status}
                             </Badge>
                           </div>
                           <p className="text-sm text-gray-600">N° {selectedClient.clientNumber}</p>

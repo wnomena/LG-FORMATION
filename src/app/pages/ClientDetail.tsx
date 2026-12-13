@@ -1,16 +1,21 @@
 import { useParams, Link } from "react-router";
 import {
   mockClients,
+  getClientStatus,
   mockInvoices,
   mockActivations,
   mockOffers,
   mockOfferOptions,
   mockClientOptions,
   mockEquipments,
+  mockEquipmentStock,
   mockDiscounts,
   mockCommercialGestures,
+  mockOfferOptionCategories,
+  mockActivationProcedures,
   type CommercialGestureType,
   type Discount,
+  type ProcedureStepStatus,
 } from "../data/mockData";
 import { ArrowLeft, Mail, Phone, MapPin, Calendar, ClipboardList, CheckCircle2, Circle, XCircle, AlertTriangle } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -27,40 +32,7 @@ import {
   DialogClose,
 } from "../components/ui/dialog";
 import { useState } from "react";
-
-type ProcedureStep = {
-  id: string;
-  label: string;
-  description: string;
-  status: "done" | "in_progress" | "pending" | "failed";
-};
-
-const ACTIVATION_PROCEDURES: ProcedureStep[] = [
-  {
-    id: "number",
-    label: "Récupération du numéro",
-    description: "Portage ou attribution du numéro de ligne vers le compte client. Vérification de la disponibilité et réservation dans le système.",
-    status: "done",
-  },
-  {
-    id: "fiber",
-    label: "Installation des fibres",
-    description: "Passage du technicien pour le raccordement physique au point de mutualisation. Tirage du câble et connexion au boîtier optique.",
-    status: "done",
-  },
-  {
-    id: "address",
-    label: "Création de l'adresse",
-    description: "Enregistrement de l'adresse d'installation dans la base réseau. Association du point de livraison (PTO) à l'identifiant client.",
-    status: "in_progress",
-  },
-  {
-    id: "activation",
-    label: "Activation de la ligne",
-    description: "Activation technique de la ligne par le prestataire réseau. Test de débit et validation de la synchronisation. Envoi des identifiants au client.",
-    status: "pending",
-  },
-];
+import { buildInvoiceItems, calculateMonthlyAmount } from "../utils/billing";
 
 const GESTURE_LABELS: Record<CommercialGestureType, string> = {
   reduction: "Réduction",
@@ -73,13 +45,6 @@ const GESTURE_LABELS: Record<CommercialGestureType, string> = {
   autre: "Autre",
 };
 
-const OFFER_OPTION_CATEGORIES = [
-  { id: "serie", label: "Série" },
-  { id: "divertissement", label: "Divertissement" },
-  { id: "securite", label: "Sécurité" },
-  { id: "fonctionnalite-base", label: "Fonctionnalité de base" },
-] as const;
-
 function isDiscountActive(discount: Discount, today = new Date()): boolean {
   const start = new Date(discount.dateAjout);
   const end = new Date(start);
@@ -91,7 +56,7 @@ function formatPrice(amount: number): string {
   return `${amount.toFixed(2)} €`;
 }
 
-const STEP_CONFIG: Record<ProcedureStep["status"], { icon: React.ReactNode; color: string; badge: string }> = {
+const STEP_CONFIG: Record<ProcedureStepStatus, { icon: React.ReactNode; color: string; badge: string }> = {
   done: {
     icon: <CheckCircle2 className="h-5 w-5 text-green-500" />,
     color: "border-green-200 bg-green-50",
@@ -136,6 +101,7 @@ export function ClientDetail() {
   const clientInvoices = mockInvoices.filter((inv) => inv.clientId === id);
   const clientActivations = mockActivations.filter((act) => act.clientId === id);
   const offer = mockOffers.find((item) => item.id === client.offer_id);
+  const clientStatus = getClientStatus(client.status_id);
   const equipments = mockEquipments.filter((item) => item.clientId === client.id);
   const activeDiscounts = mockDiscounts.filter(
     (item) => item.clientId === client.id && isDiscountActive(item)
@@ -151,6 +117,7 @@ export function ClientDetail() {
       const option = mockOfferOptions.find((item) => item.id === clientOption.optionId);
       return option ? [{ ...option, price: clientOption.monthlyPrice }] : [];
     });
+  const monthlyAmount = calculateMonthlyAmount(offer, clientOptions, activeDiscounts);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -176,17 +143,20 @@ export function ClientDetail() {
                 </h1>
                 <Badge
                   variant={
-                    client.status === "actif"
+                    clientStatus.status === "actif"
                       ? "default"
-                      : client.status === "suspendu"
+                      : clientStatus.status === "suspendu"
                       ? "destructive"
                       : "outline"
                   }
                 >
-                  {client.status}
+                  {clientStatus.status}
                 </Badge>
               </div>
               <p className="text-gray-600">N° Client: {client.clientNumber}</p>
+              {clientStatus.explanation && (
+                <p className="text-sm text-red-600">{clientStatus.explanation}</p>
+              )}
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-500">Type de contrat</p>
@@ -277,7 +247,7 @@ export function ClientDetail() {
                         <ul className="space-y-1">
                           {equipments.map((equipment) => (
                             <li key={equipment.id} className="text-sm text-gray-700">
-                              {equipment.name}
+                              {mockEquipmentStock.find((stock) => stock.id === equipment.equipment_stock_id)?.name ?? "Équipement inconnu"}
                             </li>
                           ))}
                         </ul>
@@ -290,7 +260,7 @@ export function ClientDetail() {
                         <p className="text-sm text-gray-500">Aucune option souscrite</p>
                       ) : (
                         <div className="space-y-3">
-                          {OFFER_OPTION_CATEGORIES.map((category) => {
+                          {mockOfferOptionCategories.map((category) => {
                             const categoryOptions = clientOptions.filter(
                               (option) => option.category === category.id
                             );
@@ -423,7 +393,7 @@ export function ClientDetail() {
                         <>
                           {/* Progress bar */}
                           <div className="flex items-center gap-1 mb-2">
-                            {ACTIVATION_PROCEDURES.map((step, i) => (
+                            {mockActivationProcedures.map((step, i) => (
                               <div key={step.id} className="flex items-center flex-1">
                                 <div className={`h-2 flex-1 rounded-full ${
                                   step.status === "done" ? "bg-green-400" :
@@ -431,19 +401,19 @@ export function ClientDetail() {
                                   step.status === "failed" ? "bg-red-400" :
                                   "bg-gray-200"
                                 }`} />
-                                {i < ACTIVATION_PROCEDURES.length - 1 && (
+                                {i < mockActivationProcedures.length - 1 && (
                                   <div className="w-1" />
                                 )}
                               </div>
                             ))}
                           </div>
                           <p className="text-xs text-gray-400 mb-4">
-                            {ACTIVATION_PROCEDURES.filter((s) => s.status === "done").length} / {ACTIVATION_PROCEDURES.length} étapes terminées
+                            {mockActivationProcedures.filter((s) => s.status === "done").length} / {mockActivationProcedures.length} étapes terminées
                           </p>
 
                           {/* Steps */}
                           <div className="space-y-3">
-                            {ACTIVATION_PROCEDURES.map((step, index) => {
+                            {mockActivationProcedures.map((step, index) => {
                               const cfg = STEP_CONFIG[step.status];
                               return (
                                 <div
@@ -534,9 +504,9 @@ export function ClientDetail() {
                 <div className="flex items-center justify-between">
                   <CardTitle>Factures</CardTitle>
                   <div className="text-right">
-                    <p className="text-sm text-gray-500">Prix de l'offre</p>
+                    <p className="text-sm text-gray-500">Montant mensuel net</p>
                     <p className="text-xl font-bold text-blue-600">
-                      {offerPrice != null ? `${formatPrice(offerPrice)} /mois` : "—"}
+                      {offerPrice != null ? `${formatPrice(monthlyAmount)} /mois` : "—"}
                     </p>
                   </div>
                 </div>
@@ -547,38 +517,79 @@ export function ClientDetail() {
                 ) : (
                   <div className="space-y-3">
                     {clientInvoices.map((invoice) => {
-                      const isPriceMatching = offerPrice != null && invoice.amount === offerPrice;
+                      const detailedItems = buildInvoiceItems(invoice.id, offer, clientOptions, activeDiscounts);
+                      const detailedSubtotal = detailedItems.reduce(
+                        (total, item) => total + item.totalPrice,
+                        0
+                      );
+                      const isPriceMatching = offerPrice != null && Math.abs(detailedSubtotal - invoice.amount) < 0.01;
                       return (
                         <div
                           key={invoice.id}
-                          className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                          className={`p-4 rounded-lg border-2 ${
                             isPriceMatching ? 'bg-blue-50 border-blue-200' : 'bg-gray-50 border-gray-200'
                           }`}
                         >
-                          <div>
-                            <p className="font-medium">{invoice.invoiceNumber}</p>
-                            <p className="text-sm text-gray-600">
-                              {new Date(invoice.date).toLocaleDateString("fr-FR")}
-                            </p>
-                            {isPriceMatching && (
-                              <p className="text-xs text-blue-600 mt-1">✓ Montant conforme à l'offre</p>
-                            )}
+                          <div className="flex items-start justify-between gap-4 mb-4">
+                            <div>
+                              <p className="font-medium">{invoice.invoiceNumber}</p>
+                              <p className="text-sm text-gray-600">
+                                {new Date(invoice.date).toLocaleDateString("fr-FR")}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className={`font-bold ${isPriceMatching ? 'text-blue-600' : ''}`}>
+                                {detailedSubtotal.toFixed(2)} €
+                              </p>
+                              <Badge
+                                variant={
+                                  invoice.status === "payée"
+                                    ? "default"
+                                    : invoice.status === "en retard"
+                                    ? "destructive"
+                                    : "outline"
+                                }
+                              >
+                                {invoice.status}
+                              </Badge>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className={`font-bold ${isPriceMatching ? 'text-blue-600' : ''}`}>
-                              {invoice.amount.toFixed(2)} €
-                            </p>
-                            <Badge
-                              variant={
-                                invoice.status === "payée"
-                                  ? "default"
-                                  : invoice.status === "en retard"
-                                  ? "destructive"
-                                  : "outline"
-                              }
-                            >
-                              {invoice.status}
-                            </Badge>
+
+                          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+                            <table className="w-full text-sm">
+                              <thead className="bg-gray-50 text-gray-500">
+                                <tr>
+                                  <th className="px-3 py-2 text-left font-medium">Description</th>
+                                  <th className="w-20 px-3 py-2 text-right font-medium">Qté</th>
+                                  <th className="w-28 px-3 py-2 text-right font-medium">Prix unit.</th>
+                                  <th className="w-28 px-3 py-2 text-right font-medium">Total</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {detailedItems.map((item) => (
+                                  <tr key={item.id}>
+                                    <td className="px-3 py-2.5 text-gray-700">{item.description}</td>
+                                    <td className="px-3 py-2.5 text-right text-gray-600">{item.quantity}</td>
+                                    <td className={`px-3 py-2.5 text-right ${item.unitPrice < 0 ? 'text-green-600' : 'text-gray-600'}`}>
+                                      {formatPrice(item.unitPrice)}
+                                    </td>
+                                    <td className={`px-3 py-2.5 text-right font-medium ${item.totalPrice < 0 ? 'text-green-600' : 'text-gray-800'}`}>
+                                      {formatPrice(item.totalPrice)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                              <tfoot>
+                                <tr className="border-t border-gray-200 bg-gray-50">
+                                  <td colSpan={3} className="px-3 py-2.5 text-right font-medium text-gray-700">
+                                    Total mensuel
+                                  </td>
+                                  <td className="px-3 py-2.5 text-right font-bold text-blue-600">
+                                    {formatPrice(detailedSubtotal)}
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
                           </div>
                         </div>
                       );

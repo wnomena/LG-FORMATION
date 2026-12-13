@@ -4,7 +4,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/card";
-import { mockClients } from "../data/mockData";
+import { getClientStatus, mockClients } from "../data/mockData";
 import { Badge } from "../components/ui/badge";
 
 export function Commercial() {
@@ -79,14 +79,14 @@ export function Commercial() {
                         </p>
                         <Badge
                           variant={
-                            client.status === "actif"
+                            getClientStatus(client.status_id).status === "actif"
                               ? "default"
-                              : client.status === "suspendu"
+                              : getClientStatus(client.status_id).status === "suspendu"
                               ? "destructive"
                               : "outline"
                           }
                         >
-                          {client.status}
+                          {getClientStatus(client.status_id).status}
                         </Badge>
                       </div>
                       <p className="text-sm text-gray-600">{client.email}</p>

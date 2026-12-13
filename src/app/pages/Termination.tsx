@@ -17,7 +17,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose,
 } from "../components/ui/dialog";
 import { useState } from "react";
-import { mockClients, mockTerminations, type Termination as TerminationType } from "../data/mockData";
+import { getClientStatus, mockClients, mockOffers, mockTerminations, type Termination as TerminationType } from "../data/mockData";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
 
 type StepStatus = "done" | "in_progress" | "pending" | "failed";
@@ -156,6 +156,9 @@ export function Termination() {
   const isSubmitDisabled =
     !selectedClient || !searchQuery.trim() || !formData.reason || !formData.terminationDate || !confirmed;
   const isResetDisabled = hasClientQuery && !submitted;
+  const selectedOffer = selectedClient
+    ? mockOffers.find((offer) => offer.id === selectedClient.offer_id)
+    : undefined;
 
   // --- List logic ---
   const filteredTerminations = listSearch.trim()
@@ -274,8 +277,8 @@ export function Termination() {
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <p className="font-semibold">{selectedClient.firstName} {selectedClient.lastName}</p>
-                        <Badge variant={selectedClient.status === "actif" ? "default" : selectedClient.status === "suspendu" ? "destructive" : "outline"}>
-                          {selectedClient.status}
+                        <Badge variant={getClientStatus(selectedClient.status_id).status === "actif" ? "default" : getClientStatus(selectedClient.status_id).status === "suspendu" ? "destructive" : "outline"}>
+                          {getClientStatus(selectedClient.status_id).status}
                         </Badge>
                       </div>
                       <p className="text-sm text-gray-600">N° {selectedClient.clientNumber}</p>
@@ -285,7 +288,7 @@ export function Termination() {
                     <div className="text-right shrink-0 ml-3">
                       <p className="text-xs text-gray-500">Offre</p>
                       <p className="font-semibold text-sm">{selectedClient.contractType}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{selectedClient.offerPrice} €/mois</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{selectedOffer?.price ?? "—"} €/mois</p>
                     </div>
                   </div>
                 )}

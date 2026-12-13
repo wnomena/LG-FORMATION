@@ -6,7 +6,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { useState } from "react";
-import { mockClients, mockDiscounts, mockOffers, type Discount } from "../data/mockData";
+import { getClientStatus, mockClients, mockDiscounts, mockOffers, type Discount } from "../data/mockData";
 import { Badge } from "../components/ui/badge";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
 
@@ -176,8 +176,8 @@ export function Discount() {
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <p className="font-semibold">{selectedClient.firstName} {selectedClient.lastName}</p>
-                        <Badge variant={selectedClient.status === "actif" ? "default" : selectedClient.status === "suspendu" ? "destructive" : "outline"}>
-                          {selectedClient.status}
+                        <Badge variant={getClientStatus(selectedClient.status_id).status === "actif" ? "default" : getClientStatus(selectedClient.status_id).status === "suspendu" ? "destructive" : "outline"}>
+                          {getClientStatus(selectedClient.status_id).status}
                         </Badge>
                       </div>
                       <p className="text-sm text-gray-600">N° {selectedClient.clientNumber}</p>

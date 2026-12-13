@@ -1,3 +1,5 @@
+import { mockGeneratedInvoices } from "./mockGeneratedInvoices";
+
 export interface Agent {
   id: string;
   name: string;
@@ -18,11 +20,18 @@ export interface Client {
   city: string;
   postalCode: string;
   department: string;
-  status: "actif" | "inactif" | "suspendu" | "en cours";
+  status_id: number;
+  statusSince?: string;
   contractType: string;
   activationDate: string;
   offer_id:number;
   paiementDate?: string; // Optional field for payment date
+}
+
+export interface ClientStatus {
+  id: number;
+  status: "actif" | "inactif" | "suspendu" | "en cours";
+  explanation: string;
 }
 
 export interface InvoiceItem {
@@ -156,10 +165,12 @@ export interface Message {
   sender: "agent" | "client";
 }
 
+export type OfferOptionCategoryId = "serie" | "divertissement" | "securite" | "fonctionnalite-base";
+
 export interface OfferOption {
   id: string;
   name: string;
-  category: "serie" | "divertissement" | "securite" | "fonctionnalite-base";
+  category: OfferOptionCategoryId;
   price: number;
 }
 
@@ -169,6 +180,20 @@ export interface ClientOfferOption {
   offerId: number;
   optionId: string;
   monthlyPrice: number;
+}
+
+export interface OfferOptionCategory {
+  id: OfferOptionCategoryId;
+  label: string;
+}
+
+export type ProcedureStepStatus = "done" | "in_progress" | "pending" | "failed";
+
+export interface ProcedureStep {
+  id: string;
+  label: string;
+  description: string;
+  status: ProcedureStepStatus;
 }
 
 export interface Offer {
@@ -181,7 +206,14 @@ export interface Offer {
 export interface Equipment {
   id: string;
   clientId: string;
+  equipment_stock_id : number;
+  serialNumber: number;
+}
+
+export interface EquipmentStock {
+  id: number;
   name: string;
+  created: string;
 }
 
 // Mock data
@@ -192,6 +224,21 @@ export const mockAgent: Agent = {
   phone: "+33 6 12 34 56 78",
   role: "Conseiller Commercial",
   avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&h=200&fit=crop",
+};
+
+export const mockClientStatuses: ClientStatus[] = [
+  { id: 1, status: "actif", explanation: "" },
+  { id: 2, status: "en cours", explanation: "" },
+  { id: 3, status: "suspendu", explanation: "Paiement en attente de régularisation." },
+  { id: 4, status: "inactif", explanation: "" },
+];
+
+export const getClientStatus = (statusId: number): ClientStatus => {
+  const clientStatus = mockClientStatuses.find(({ id }) => id === statusId);
+  if (!clientStatus) {
+    throw new Error(`Statut client introuvable pour l'identifiant ${statusId}`);
+  }
+  return clientStatus;
 };
 
 export const mockClients: Client[] = [
@@ -206,7 +253,7 @@ export const mockClients: Client[] = [
     city: "Paris",
     postalCode: "75001",
     department: "75",
-    status: "actif",
+    status_id: 1,
     contractType: "Fibre Pro",
     activationDate: "2024-01-15",
     offer_id: 1
@@ -222,7 +269,7 @@ export const mockClients: Client[] = [
     city: "Lyon",
     postalCode: "69001",
     department: "69",
-    status: "actif",
+    status_id: 1,
     contractType: "Fibre Perso",
     activationDate: "2024-02-20",
     offer_id: 2
@@ -238,7 +285,7 @@ export const mockClients: Client[] = [
     city: "Marseille",
     postalCode: "13001",
     department: "13",
-    status: "en cours",
+    status_id: 2,
     contractType: "ADSL",
     activationDate: "2024-03-10",
     offer_id: 3,
@@ -255,7 +302,7 @@ export const mockClients: Client[] = [
     city: "Lille",
     postalCode: "59000",
     department: "59",
-    status: "actif",
+    status_id: 1,
     contractType: "Fibre Pro",
     activationDate: "2024-01-05",
     offer_id: 1,
@@ -271,19 +318,20 @@ export const mockClients: Client[] = [
     city: "Bordeaux",
     postalCode: "33000",
     department: "33",
-    status: "suspendu",
+    status_id: 3,
+    statusSince: "2026-09-01",
     contractType: "Fibre Perso",
     activationDate: "2023-11-12",
     offer_id: 2,
   },
 ];
 
-export const mockInvoices: Invoice[] = [
+const mockSeedInvoices: Invoice[] = [
   {
     id: "inv-001",
     clientId: "1",
     invoiceNumber: "FAC-2024-001",
-    amount: 49.99,
+    amount: 55.99,
     date: "2024-03-01",
     dueDate: "2024-03-15",
     status: "payée",
@@ -295,10 +343,38 @@ export const mockInvoices: Invoice[] = [
         unitPrice: 49.99,
         totalPrice: 49.99,
       },
+      {
+        id: "item-001-option-tv",
+        description: "TV+",
+        quantity: 1,
+        unitPrice: 5,
+        totalPrice: 5,
+      },
+      {
+        id: "item-001-option-mobile",
+        description: "Appels illimités mobiles",
+        quantity: 1,
+        unitPrice: 8,
+        totalPrice: 8,
+      },
+      {
+        id: "item-001-option-ip",
+        description: "IP fixe",
+        quantity: 1,
+        unitPrice: 3,
+        totalPrice: 3,
+      },
+      {
+        id: "item-001-discount",
+        description: "Remise promotionnelle",
+        quantity: 1,
+        unitPrice: -10,
+        totalPrice: -10,
+      },
     ],
-    subtotal: 49.99,
+    subtotal: 55.99,
     taxRate: 20,
-    taxAmount: 9.998,
+    taxAmount: 11.198,
     notes: "Paiement effectué via carte bancaire.",
     paymentMethod: "Carte bancaire",
     paymentDate: "2024-03-15",
@@ -307,7 +383,7 @@ export const mockInvoices: Invoice[] = [
     id: "inv-002",
     clientId: "1",
     invoiceNumber: "FAC-2024-002",
-    amount: 49.99,
+    amount: 55.99,
     date: "2024-02-01",
     dueDate: "2024-02-15",
     status: "payée",
@@ -319,10 +395,38 @@ export const mockInvoices: Invoice[] = [
         unitPrice: 49.99,
         totalPrice: 49.99,
       },
+      {
+        id: "item-002-option-tv",
+        description: "TV+",
+        quantity: 1,
+        unitPrice: 5,
+        totalPrice: 5,
+      },
+      {
+        id: "item-002-option-mobile",
+        description: "Appels illimités mobiles",
+        quantity: 1,
+        unitPrice: 8,
+        totalPrice: 8,
+      },
+      {
+        id: "item-002-option-ip",
+        description: "IP fixe",
+        quantity: 1,
+        unitPrice: 3,
+        totalPrice: 3,
+      },
+      {
+        id: "item-002-discount",
+        description: "Remise promotionnelle",
+        quantity: 1,
+        unitPrice: -10,
+        totalPrice: -10,
+      },
     ],
-    subtotal: 49.99,
+    subtotal: 55.99,
     taxRate: 20,
-    taxAmount: 9.998,
+    taxAmount: 11.198,
     notes: "Paiement effectué via carte bancaire.",
     paymentMethod: "Carte bancaire",
     paymentDate: "2024-02-15",
@@ -331,7 +435,7 @@ export const mockInvoices: Invoice[] = [
     id: "inv-003",
     clientId: "2",
     invoiceNumber: "FAC-2024-003",
-    amount: 39.99,
+    amount: 34.99,
     date: "2024-03-01",
     dueDate: "2024-03-15",
     status: "en attente",
@@ -343,19 +447,33 @@ export const mockInvoices: Invoice[] = [
         unitPrice: 39.99,
         totalPrice: 39.99,
       },
+      {
+        id: "item-003-option-1",
+        description: "TV Essentiel",
+        quantity: 1,
+        unitPrice: 5,
+        totalPrice: 5,
+      },
+      {
+        id: "item-003-discount",
+        description: "Remise promotionnelle",
+        quantity: 1,
+        unitPrice: -10,
+        totalPrice: -10,
+      },
     ],
-    subtotal: 39.99,
+    subtotal: 34.99,
     taxRate: 20,
-    taxAmount: 7.998,
+    taxAmount: 6.998,
   },
   {
     id: "inv-004",
     clientId: "3",
     invoiceNumber: "FAC-2024-004",
-    amount: 29.99,
+    amount: 31.99,
     date: "2024-02-15",
     dueDate: "2024-03-01",
-    status: "en retard",
+    status: "payée",
     items: [
       {
         id: "item-004",
@@ -364,10 +482,17 @@ export const mockInvoices: Invoice[] = [
         unitPrice: 29.99,
         totalPrice: 29.99,
       },
+      {
+        id: "item-004-option-calls",
+        description: "Appels vers fixes",
+        quantity: 1,
+        unitPrice: 2,
+        totalPrice: 2,
+      },
     ],
-    subtotal: 29.99,
+    subtotal: 31.99,
     taxRate: 20,
-    taxAmount: 5.998,
+    taxAmount: 6.398,
   },
 ];
 
@@ -587,6 +712,40 @@ export const mockOffers: Offer[] = [
   },
 ];
 
+export const mockOfferOptionCategories: OfferOptionCategory[] = [
+  { id: "serie", label: "Série" },
+  { id: "divertissement", label: "Divertissement" },
+  { id: "securite", label: "Sécurité" },
+  { id: "fonctionnalite-base", label: "Fonctionnalité de base" },
+];
+
+export const mockActivationProcedures: ProcedureStep[] = [
+  {
+    id: "number",
+    label: "Récupération du numéro",
+    description: "Portage ou attribution du numéro de ligne vers le compte client. Vérification de la disponibilité et réservation dans le système.",
+    status: "done",
+  },
+  {
+    id: "fiber",
+    label: "Installation des fibres",
+    description: "Passage du technicien pour le raccordement physique au point de mutualisation. Tirage du câble et connexion au boîtier optique.",
+    status: "done",
+  },
+  {
+    id: "address",
+    label: "Création de l'adresse",
+    description: "Enregistrement de l'adresse d'installation dans la base réseau. Association du point de livraison (PTO) à l'identifiant client.",
+    status: "in_progress",
+  },
+  {
+    id: "activation",
+    label: "Activation de la ligne",
+    description: "Activation technique de la ligne par le prestataire réseau. Test de débit et validation de la synchronisation. Envoi des identifiants au client.",
+    status: "pending",
+  },
+];
+
 export const mockOfferOptions: OfferOption[] = [
   { id: "opt-series", name: "Pass Séries", category: "serie", price: 7.99 },
   { id: "opt-tv-plus", name: "TV+", category: "divertissement", price: 5 },
@@ -612,14 +771,24 @@ export const mockClientOptions: ClientOfferOption[] = [
 ];
 
 export const mockEquipments: Equipment[] = [
-  { id: "eq-001", clientId: "1", name: "Livebox 7" },
-  { id: "eq-002", clientId: "1", name: "Décodeur TV UHD" },
-  { id: "eq-003", clientId: "2", name: "Livebox 6" },
-  { id: "eq-004", clientId: "3", name: "Modem ADSL" },
-  { id: "eq-005", clientId: "4", name: "Livebox 7" },
-  { id: "eq-006", clientId: "4", name: "Répéteur Wi-Fi" },
-  { id: "eq-007", clientId: "5", name: "Livebox 6" },
+  { id: "eq-001", clientId: "1", equipment_stock_id : 1 , serialNumber: 1234567890 },
+  { id: "eq-002", clientId: "1", equipment_stock_id : 3 , serialNumber: 987654321 },
+  { id: "eq-003", clientId: "2", equipment_stock_id : 2 , serialNumber: 456789123 },
+  { id: "eq-004", clientId: "3", equipment_stock_id : 4 , serialNumber: 321654987 },
+  { id: "eq-005", clientId: "4", equipment_stock_id : 1 , serialNumber: 654321987 },
+  { id: "eq-006", clientId: "4", equipment_stock_id : 5 , serialNumber: 987321654 },
+  { id: "eq-007", clientId: "5", equipment_stock_id : 2 , serialNumber: 789456123 },
 ];
+
+export const mockEquipmentStock: EquipmentStock[] = [
+  { id: 1, name: "M-BOX 7", created: "2026-01-15T09:00:00.000Z" },
+  { id: 2, name: "M-BOX 6", created: "2026-01-15T09:15:00.000Z" },
+  { id: 3, name: "Décodeur TV UHD", created: "2026-01-15T09:30:00.000Z" },
+  { id: 4, name: "Modem ADSL", created: "2026-01-15T09:45:00.000Z" },
+  { id: 5, name: "Répéteur Wi-Fi", created: "2026-01-15T10:00:00.000Z" },
+];
+
+
 
 export const mockDiscounts: Discount[] = [
   {
@@ -725,3 +894,6 @@ export const mockCommercialGestures: CommercialGesture[] = [
     agentId: "agent-001",
   },
 ];
+
+export const mockInvoices: Invoice[] = [...mockSeedInvoices, ...mockGeneratedInvoices]
+  .sort((left, right) => right.date.localeCompare(left.date));

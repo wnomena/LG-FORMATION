@@ -1,4 +1,4 @@
-import { mockClients, Client } from "../data/mockData";
+import { getClientStatus, mockClients, type ClientStatus } from "../data/mockData";
 import { Link } from "react-router";
 import { Badge } from "./ui/badge";
 
@@ -37,8 +37,8 @@ export function SearchResults({ query, searchType }: SearchResultsProps) {
     );
   }
 
-  const getStatusBadge = (status: Client["status"]) => {
-    const variants: Record<Client["status"], "default" | "secondary" | "destructive" | "outline"> = {
+  const getStatusBadge = (status: ClientStatus["status"]) => {
+    const variants: Record<ClientStatus["status"], "default" | "secondary" | "destructive" | "outline"> = {
       actif: "default",
       inactif: "secondary",
       suspendu: "destructive",
@@ -65,7 +65,7 @@ export function SearchResults({ query, searchType }: SearchResultsProps) {
                 <p className="font-semibold">
                   {client.firstName} {client.lastName}
                 </p>
-                {getStatusBadge(client.status)}
+                {getStatusBadge(getClientStatus(client.status_id).status)}
               </div>
               <p className="text-sm text-gray-600">N° {client.clientNumber}</p>
               <p className="text-sm text-gray-600">

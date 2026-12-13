@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { useEffect, useState } from "react";
-import { mockClients } from "../data/mockData";
+import { getClientStatus, mockClients } from "../data/mockData";
 import { Badge } from "../components/ui/badge";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
 
@@ -187,14 +187,14 @@ export function CommercialGesture() {
                       </p>
                       <Badge
                         variant={
-                          selectedClient.status === "actif"
+                          getClientStatus(selectedClient.status_id).status === "actif"
                             ? "default"
-                            : selectedClient.status === "suspendu"
+                            : getClientStatus(selectedClient.status_id).status === "suspendu"
                             ? "destructive"
                             : "outline"
                         }
                       >
-                        {selectedClient.status}
+                        {getClientStatus(selectedClient.status_id).status}
                       </Badge>
                     </div>
                     <p className="text-sm text-gray-700">
