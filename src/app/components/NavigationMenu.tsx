@@ -12,14 +12,14 @@ import {
 import { cn } from "./ui/utils";
 
 const menuItems = [
-  { icon: Home, label: "Accueil", path: "/" },
-  { icon: Briefcase, label: "Service Commercial", path: "/commercial" },
+  { icon: Briefcase, label: "Fiche client", path: "/commercial" },
   { icon: Gift, label: "Gestes Commerciaux", path: "/commercial-gesture" },
   { icon: Percent, label: "Remises", path: "/discount" },
   { icon: FileText, label: "Gestion Factures", path: "/invoices" },
   { icon: Activity, label: "Suivi Activation", path: "/activation" },
   { icon: Truck, label: "Déménagement", path: "/moving" },
   { icon: XCircle, label: "Résiliation", path: "/termination" },
+  { icon: Home, label: "Moi", path: "/" },
 ];
 
 export function NavigationMenu() {

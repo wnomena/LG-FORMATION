@@ -1,5 +1,17 @@
 import { useParams, Link } from "react-router";
-import { mockClients, mockInvoices, mockActivations } from "../data/mockData";
+import {
+  mockClients,
+  mockInvoices,
+  mockActivations,
+  mockOffers,
+  mockOfferOptions,
+  mockClientOptions,
+  mockEquipments,
+  mockDiscounts,
+  mockCommercialGestures,
+  type CommercialGestureType,
+  type Discount,
+} from "../data/mockData";
 import { ArrowLeft, Mail, Phone, MapPin, Calendar, ClipboardList, CheckCircle2, Circle, XCircle, AlertTriangle } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -50,6 +62,35 @@ const ACTIVATION_PROCEDURES: ProcedureStep[] = [
   },
 ];
 
+const GESTURE_LABELS: Record<CommercialGestureType, string> = {
+  reduction: "Réduction",
+  avoir: "Avoir",
+  "mois-offert": "Mois offert",
+  "remise-ponctuelle": "Remise ponctuelle",
+  "equipement-gratuit": "Équipement gratuit",
+  upgrade: "Upgrade",
+  "frais-annules": "Frais annulés",
+  autre: "Autre",
+};
+
+const OFFER_OPTION_CATEGORIES = [
+  { id: "serie", label: "Série" },
+  { id: "divertissement", label: "Divertissement" },
+  { id: "securite", label: "Sécurité" },
+  { id: "fonctionnalite-base", label: "Fonctionnalité de base" },
+] as const;
+
+function isDiscountActive(discount: Discount, today = new Date()): boolean {
+  const start = new Date(discount.dateAjout);
+  const end = new Date(start);
+  end.setMonth(end.getMonth() + discount.validity);
+  return start <= today && end >= today;
+}
+
+function formatPrice(amount: number): string {
+  return `${amount.toFixed(2)} €`;
+}
+
 const STEP_CONFIG: Record<ProcedureStep["status"], { icon: React.ReactNode; color: string; badge: string }> = {
   done: {
     icon: <CheckCircle2 className="h-5 w-5 text-green-500" />,
@@ -94,6 +135,22 @@ export function ClientDetail() {
 
   const clientInvoices = mockInvoices.filter((inv) => inv.clientId === id);
   const clientActivations = mockActivations.filter((act) => act.clientId === id);
+  const offer = mockOffers.find((item) => item.id === client.offer_id);
+  const equipments = mockEquipments.filter((item) => item.clientId === client.id);
+  const activeDiscounts = mockDiscounts.filter(
+    (item) => item.clientId === client.id && isDiscountActive(item)
+  );
+  const commercialGestures = mockCommercialGestures.filter(
+    (item) => item.clientId === client.id
+  );
+  const offerName = offer?.name ?? "—";
+  const offerPrice = offer?.price;
+  const clientOptions = mockClientOptions
+    .filter((item) => item.clientId === client.id && item.offerId === client.offer_id)
+    .flatMap((clientOption) => {
+      const option = mockOfferOptions.find((item) => item.id === clientOption.optionId);
+      return option ? [{ ...option, price: clientOption.monthlyPrice }] : [];
+    });
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -171,29 +228,141 @@ export function ClientDetail() {
           </TabsList>
 
           <TabsContent value="overview">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <Card className="lg:col-span-2">
                 <CardHeader>
-                  <CardTitle>Informations du compte</CardTitle>
+                  <CardTitle>Résumé du compte</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <div>
-                    <p className="text-sm text-gray-500">Statut</p>
-                    <p className="font-medium">{client.status}</p>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-gray-500">Nom du client</p>
+                      <p className="font-medium">
+                        {client.firstName} {client.lastName}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-500">Date de souscription</p>
+                      <p className="font-medium">
+                        {new Date(client.activationDate).toLocaleDateString("fr-FR")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-500">Nom de l'offre</p>
+                      <p className="font-medium">{offerName}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-500">Engagement</p>
+                      <p className="font-medium">{offer?.engagement ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-500">Prix de l'offre</p>
+                      <p className="font-medium text-blue-600 text-lg">
+                        {offerPrice != null ? (
+                          <>
+                            {formatPrice(offerPrice)}
+                            <span className="text-sm font-normal text-gray-500"> /mois</span>
+                          </>
+                        ) : "—"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Type de contrat</p>
-                    <p className="font-medium">{client.contractType}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Prix de l'offre</p>
-                    <p className="font-medium text-blue-600 text-lg">
-                      {client.offerPrice.toFixed(2)} €
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Département</p>
-                    <p className="font-medium">{client.department}</p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="rounded-xl border bg-gray-50 p-4">
+                      <p className="text-sm font-semibold mb-2">Équipements</p>
+                      {equipments.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucun équipement</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {equipments.map((equipment) => (
+                            <li key={equipment.id} className="text-sm text-gray-700">
+                              {equipment.name}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border bg-gray-50 p-4">
+                      <p className="text-sm font-semibold mb-2">Options souscrites</p>
+                      {clientOptions.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucune option souscrite</p>
+                      ) : (
+                        <div className="space-y-3">
+                          {OFFER_OPTION_CATEGORIES.map((category) => {
+                            const categoryOptions = clientOptions.filter(
+                              (option) => option.category === category.id
+                            );
+                            if (categoryOptions.length === 0) return null;
+
+                            return (
+                              <div key={category.id}>
+                                <p className="text-xs font-medium text-gray-500 mb-1">
+                                  {category.label}
+                                </p>
+                                <ul className="space-y-1">
+                                  {categoryOptions.map((option) => (
+                                    <li
+                                      key={option.id}
+                                      className="flex items-center justify-between gap-3 text-sm text-gray-700"
+                                    >
+                                      <span>{option.name}</span>
+                                      <span className="text-gray-500 shrink-0">
+                                        {option.price === 0 ? "inclus" : `${formatPrice(option.price)}/mois`}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border bg-gray-50 p-4">
+                      <p className="text-sm font-semibold mb-2">Remises actives</p>
+                      {activeDiscounts.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucune remise active</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {activeDiscounts.map((discount) => (
+                            <li key={discount.id} className="text-sm text-gray-700">
+                              <p className="font-medium">{discount.label}</p>
+                              <p className="text-xs text-gray-500">
+                                {formatPrice(discount.amount)}/mois · {discount.validity} mois
+                                {" · "}depuis le{" "}
+                                {new Date(discount.dateAjout).toLocaleDateString("fr-FR")}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border bg-gray-50 p-4">
+                      <p className="text-sm font-semibold mb-2">Geste commercial</p>
+                      {commercialGestures.length === 0 ? (
+                        <p className="text-sm text-gray-500">Aucun geste commercial</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {commercialGestures.map((gesture) => (
+                            <li key={gesture.id} className="text-sm text-gray-700">
+                              <p className="font-medium">
+                                {GESTURE_LABELS[gesture.gestureType]}
+                                {gesture.amount != null ? ` · ${formatPrice(gesture.amount)}` : ""}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {gesture.reason}
+                                {" · "}
+                                {new Date(gesture.dateAjout).toLocaleDateString("fr-FR")}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -366,7 +535,9 @@ export function ClientDetail() {
                   <CardTitle>Factures</CardTitle>
                   <div className="text-right">
                     <p className="text-sm text-gray-500">Prix de l'offre</p>
-                    <p className="text-xl font-bold text-blue-600">{client.offerPrice.toFixed(2)} €/mois</p>
+                    <p className="text-xl font-bold text-blue-600">
+                      {offerPrice != null ? `${formatPrice(offerPrice)} /mois` : "—"}
+                    </p>
                   </div>
                 </div>
               </CardHeader>
@@ -376,7 +547,7 @@ export function ClientDetail() {
                 ) : (
                   <div className="space-y-3">
                     {clientInvoices.map((invoice) => {
-                      const isPriceMatching = invoice.amount === client.offerPrice;
+                      const isPriceMatching = offerPrice != null && invoice.amount === offerPrice;
                       return (
                         <div
                           key={invoice.id}

@@ -6,51 +6,15 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { useState } from "react";
-import { mockClients } from "../data/mockData";
+import { mockClients, mockDiscounts, mockOffers, type Discount } from "../data/mockData";
 import { Badge } from "../components/ui/badge";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
-
-type DiscountOption = {
-  id: string;
-  label: string;
-  amount: number;
-  validity: number;
-};
-
-type OfferDiscounts = {
-  [offerKey: string]: DiscountOption[];
-};
-
-const OFFER_DISCOUNTS: OfferDiscounts = {
-  "Fibre Pro": [
-    { id: "fidel", label: "Remise fidélisation", amount: 5, validity: 6 },
-    { id: "promo", label: "Remise promotionnelle", amount: 10, validity: 12 },
-    { id: "excep", label: "Remise exceptionnelle", amount: 20, validity: 6 },
-  ],
-  "Fibre Perso": [
-    { id: "fidel", label: "Remise fidélisation", amount: 5, validity: 6 },
-    { id: "promo", label: "Remise promotionnelle", amount: 10, validity: 12 },
-    { id: "excep", label: "Remise exceptionnelle", amount: 20, validity: 6 },
-  ],
-  "ADSL": [
-    { id: "fidel", label: "Remise fidélisation", amount: 5, validity: 12 },
-    { id: "promo", label: "Remise promotionnelle", amount: 10, validity: 6 },
-    { id: "excep", label: "Remise exceptionnelle", amount: 20, validity: 12 },
-  ],
-};
-
-function getOfferKey(contractType: string): string {
-  if (contractType.includes("Pro")) return "Fibre Pro";
-  if (contractType.includes("Perso")) return "Fibre Perso";
-  if (contractType.includes("ADSL")) return "ADSL";
-  return contractType;
-}
 
 export function Discount() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClient, setSelectedClient] = useState<typeof mockClients[0] | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedDiscount, setSelectedDiscount] = useState<DiscountOption | null>(null);
+  const [selectedDiscount, setSelectedDiscount] = useState<Discount | null>(null);
   const [reason, setReason] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const params = useSearchParams()
@@ -102,8 +66,11 @@ export function Discount() {
     setSubmitted(false);
   };
 
-  const offerDiscounts = selectedClient
-    ? OFFER_DISCOUNTS[getOfferKey(selectedClient.contractType)] ?? []
+  const selectedOffer = selectedClient
+    ? mockOffers.find((offer) => offer.id === selectedClient.offer_id)
+    : undefined;
+  const clientDiscounts = selectedClient
+    ? mockDiscounts.filter((discount) => discount.clientId === selectedClient.id)
     : [];
 
   const isFormValid = !!selectedClient && !!selectedDiscount;
@@ -218,8 +185,10 @@ export function Discount() {
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-gray-500">Offre</p>
-                      <p className="font-semibold text-sm">{selectedClient.contractType}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{selectedClient.offerPrice} €/mois</p>
+                      <p className="font-semibold text-sm">{selectedOffer?.name ?? selectedClient.contractType}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {selectedOffer ? `${selectedOffer.price.toFixed(2)} €/mois` : "Tarif indisponible"}
+                      </p>
                     </div>
                   </div>
                 )}
@@ -239,12 +208,12 @@ export function Discount() {
                   <CardTitle className="text-base flex items-center gap-2">
                     <span className="bg-purple-100 text-purple-700 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">2</span>
                     Choisir la remise
-                    <span className="text-sm text-gray-500 font-normal ml-1">— Offre {getOfferKey(selectedClient.contractType)}</span>
+                    <span className="text-sm text-gray-500 font-normal ml-1">— Offre {selectedOffer?.name ?? selectedClient.contractType}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {offerDiscounts.map((discount) => {
+                    {clientDiscounts.map((discount) => {
                       const active = selectedDiscount?.id === discount.id;
                       return (
                         <button
@@ -279,6 +248,11 @@ export function Discount() {
                       );
                     })}
                   </div>
+                  {clientDiscounts.length === 0 && (
+                    <p className="text-sm text-gray-500 mt-3">
+                      Aucune remise disponible pour ce client.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             )}

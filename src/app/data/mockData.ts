@@ -21,7 +21,8 @@ export interface Client {
   status: "actif" | "inactif" | "suspendu" | "en cours";
   contractType: string;
   activationDate: string;
-  offerPrice: number;
+  offer_id:number;
+  paiementDate?: string; // Optional field for payment date
 }
 
 export interface InvoiceItem {
@@ -48,6 +49,50 @@ export interface Invoice {
   notes?: string;
   paymentMethod?: string;
   paymentDate?: string;
+}
+
+export type CommercialGestureType =
+  | "reduction"
+  | "avoir"
+  | "mois-offert"
+  | "remise-ponctuelle"
+  | "equipement-gratuit"
+  | "upgrade"
+  | "frais-annules"
+  | "autre";
+
+export interface CommercialGesture {
+  id: string;
+  clientId: string;
+  gestureType: CommercialGestureType;
+  amount?: number;
+  reason: string;
+  description?: string;
+  dateAjout: string;
+  agentId: string;
+}
+
+export interface Discount {
+  id: string;
+  clientId: string;
+  discountId: string;
+  label: string;
+  amount: number;
+  validity: number;
+  reason?: string;
+  dateAjout: string;
+  agentId: string;
+}
+
+export interface CreditNote {
+  id: string;
+  clientId: string;
+  invoiceId?: string;
+  amount: number;
+  reason: string;
+  description?: string;
+  dateAjout: string;
+  agentId: string;
 }
 
 export interface Activation {
@@ -111,6 +156,34 @@ export interface Message {
   sender: "agent" | "client";
 }
 
+export interface OfferOption {
+  id: string;
+  name: string;
+  category: "serie" | "divertissement" | "securite" | "fonctionnalite-base";
+  price: number;
+}
+
+export interface ClientOfferOption {
+  id: string;
+  clientId: string;
+  offerId: number;
+  optionId: string;
+  monthlyPrice: number;
+}
+
+export interface Offer {
+  id: number;
+  name: string;
+  price: number;
+  engagement: string;
+}
+
+export interface Equipment {
+  id: string;
+  clientId: string;
+  name: string;
+}
+
 // Mock data
 export const mockAgent: Agent = {
   id: "agent-001",
@@ -136,7 +209,7 @@ export const mockClients: Client[] = [
     status: "actif",
     contractType: "Fibre Pro",
     activationDate: "2024-01-15",
-    offerPrice: 49.99,
+    offer_id: 1
   },
   {
     id: "2",
@@ -152,7 +225,7 @@ export const mockClients: Client[] = [
     status: "actif",
     contractType: "Fibre Perso",
     activationDate: "2024-02-20",
-    offerPrice: 39.99,
+    offer_id: 2
   },
   {
     id: "3",
@@ -168,7 +241,8 @@ export const mockClients: Client[] = [
     status: "en cours",
     contractType: "ADSL",
     activationDate: "2024-03-10",
-    offerPrice: 29.99,
+    offer_id: 3,
+    paiementDate: "2024-03-15",
   },
   {
     id: "4",
@@ -184,7 +258,7 @@ export const mockClients: Client[] = [
     status: "actif",
     contractType: "Fibre Pro",
     activationDate: "2024-01-05",
-    offerPrice: 49.99,
+    offer_id: 1,
   },
   {
     id: "5",
@@ -200,7 +274,7 @@ export const mockClients: Client[] = [
     status: "suspendu",
     contractType: "Fibre Perso",
     activationDate: "2023-11-12",
-    offerPrice: 39.99,
+    offer_id: 2,
   },
 ];
 
@@ -489,5 +563,165 @@ export const mockMessages: Message[] = [
     content: "Je souhaite changer mon forfait.",
     timestamp: "2024-03-26T14:15:00",
     sender: "client",
+  },
+];
+
+export const mockOffers: Offer[] = [
+  {
+    id: 1,
+    name: "Fibre Pro",
+    price: 49.99,
+    engagement: "24 mois",
+  },
+  {
+    id: 2,
+    name: "Fibre Perso",
+    price: 39.99,
+    engagement: "12 mois",
+  },
+  {
+    id: 3,
+    name: "ADSL",
+    price: 29.99,
+    engagement: "Sans engagement",
+  },
+];
+
+export const mockOfferOptions: OfferOption[] = [
+  { id: "opt-series", name: "Pass Séries", category: "serie", price: 7.99 },
+  { id: "opt-tv-plus", name: "TV+", category: "divertissement", price: 5 },
+  { id: "opt-tv", name: "TV Essentiel", category: "divertissement", price: 5 },
+  { id: "opt-security", name: "Protection Internet", category: "securite", price: 3.99 },
+  { id: "opt-mobile", name: "Appels illimités mobiles", category: "fonctionnalite-base", price: 8 },
+  { id: "opt-ip", name: "IP fixe", category: "fonctionnalite-base", price: 3 },
+  { id: "opt-fixed-calls", name: "Appels vers fixes", category: "fonctionnalite-base", price: 0 },
+];
+
+export const mockClientOptions: ClientOfferOption[] = [
+  { id: "client-opt-001", clientId: "1", offerId: 1, optionId: "opt-tv-plus", monthlyPrice: 5 },
+  { id: "client-opt-002", clientId: "1", offerId: 1, optionId: "opt-mobile", monthlyPrice: 8 },
+  { id: "client-opt-003", clientId: "1", offerId: 1, optionId: "opt-ip", monthlyPrice: 3 },
+  { id: "client-opt-004", clientId: "2", offerId: 2, optionId: "opt-tv", monthlyPrice: 5 },
+  { id: "client-opt-005", clientId: "2", offerId: 2, optionId: "opt-fixed-calls", monthlyPrice: 0 },
+  { id: "client-opt-006", clientId: "3", offerId: 3, optionId: "opt-fixed-calls", monthlyPrice: 2 },
+  { id: "client-opt-007", clientId: "4", offerId: 1, optionId: "opt-tv-plus", monthlyPrice: 5 },
+  { id: "client-opt-008", clientId: "4", offerId: 1, optionId: "opt-mobile", monthlyPrice: 8 },
+  { id: "client-opt-009", clientId: "4", offerId: 1, optionId: "opt-ip", monthlyPrice: 3 },
+  { id: "client-opt-010", clientId: "5", offerId: 2, optionId: "opt-tv", monthlyPrice: 5 },
+  { id: "client-opt-011", clientId: "5", offerId: 2, optionId: "opt-fixed-calls", monthlyPrice: 0 },
+];
+
+export const mockEquipments: Equipment[] = [
+  { id: "eq-001", clientId: "1", name: "Livebox 7" },
+  { id: "eq-002", clientId: "1", name: "Décodeur TV UHD" },
+  { id: "eq-003", clientId: "2", name: "Livebox 6" },
+  { id: "eq-004", clientId: "3", name: "Modem ADSL" },
+  { id: "eq-005", clientId: "4", name: "Livebox 7" },
+  { id: "eq-006", clientId: "4", name: "Répéteur Wi-Fi" },
+  { id: "eq-007", clientId: "5", name: "Livebox 6" },
+];
+
+export const mockDiscounts: Discount[] = [
+  {
+    id: "disc-001",
+    clientId: "1",
+    discountId: "fidel",
+    label: "Remise fidélisation",
+    amount: 5,
+    validity: 12,
+    reason: "Client fidèle depuis plus de 2 ans",
+    dateAjout: "2026-06-01",
+    agentId: "agent-001",
+  },
+  {
+    id: "disc-002",
+    clientId: "1",
+    discountId: "promo",
+    label: "Remise promotionnelle",
+    amount: 10,
+    validity: 6,
+    dateAjout: "2024-01-15",
+    agentId: "agent-001",
+  },
+  {
+    id: "disc-003",
+    clientId: "2",
+    discountId: "promo",
+    label: "Remise promotionnelle",
+    amount: 10,
+    validity: 12,
+    reason: "Offre de bienvenue prolongée",
+    dateAjout: "2026-03-01",
+    agentId: "agent-001",
+  },
+  {
+    id: "disc-004",
+    clientId: "3",
+    discountId: "fidel",
+    label: "Remise fidélisation",
+    amount: 5,
+    validity: 12,
+    dateAjout: "2026-11-01",
+    agentId: "agent-001",
+  },
+  {
+    id: "disc-005",
+    clientId: "4",
+    discountId: "excep",
+    label: "Remise exceptionnelle",
+    amount: 20,
+    validity: 6,
+    reason: "Rétention après demande de résiliation",
+    dateAjout: "2026-07-01",
+    agentId: "agent-001",
+  },
+  {
+    id: "disc-006",
+    clientId: "5",
+    discountId: "fidel",
+    label: "Remise fidélisation",
+    amount: 5,
+    validity: 6,
+    dateAjout: "2025-01-10",
+    agentId: "agent-001",
+  },
+];
+
+export const mockCommercialGestures: CommercialGesture[] = [
+  {
+    id: "gest-001",
+    clientId: "1",
+    gestureType: "avoir",
+    amount: 15,
+    reason: "Geste de rétention suite à une coupure réseau",
+    description: "Avoir appliqué sur la prochaine facture.",
+    dateAjout: "2026-10-02",
+    agentId: "agent-001",
+  },
+  {
+    id: "gest-002",
+    clientId: "2",
+    gestureType: "mois-offert",
+    reason: "Mois offert pour fidélisation",
+    dateAjout: "2026-04-12",
+    agentId: "agent-001",
+  },
+  {
+    id: "gest-003",
+    clientId: "4",
+    gestureType: "frais-annules",
+    amount: 49.99,
+    reason: "Annulation des frais de mise en service",
+    dateAjout: "2026-02-18",
+    agentId: "agent-001",
+  },
+  {
+    id: "gest-004",
+    clientId: "5",
+    gestureType: "remise-ponctuelle",
+    amount: 10,
+    reason: "Compensation suite à un incident technique",
+    dateAjout: "2026-08-20",
+    agentId: "agent-001",
   },
 ];
