@@ -5,6 +5,7 @@ import { Commercial } from "./pages/Commercial";
 import { Invoices } from "./pages/Invoices";
 import { InvoiceDetail } from "./pages/InvoiceDetail";
 import { ActivationTracking } from "./pages/ActivationTracking";
+import { InterventionTracking } from "./pages/InterventionTracking";
 import { Moving } from "./pages/Moving";
 import { Termination } from "./pages/Termination";
 import { NewClient } from "./pages/NewClient";
@@ -63,6 +64,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <ActivationTracking />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/interventions",
+    element: (
+      <ProtectedRoute>
+        <InterventionTracking />
       </ProtectedRoute>
     ),
   },

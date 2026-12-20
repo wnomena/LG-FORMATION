@@ -4,6 +4,7 @@ import {
   getClientStatus,
   mockInvoices,
   mockActivations,
+  mockClientInterventions,
   mockOffers,
   mockOfferOptions,
   mockClientOptions,
@@ -14,10 +15,12 @@ import {
   mockOfferOptionCategories,
   mockActivationProcedures,
   type CommercialGestureType,
+  type InterventionStatus,
+  type InterventionType,
   type Discount,
   type ProcedureStepStatus,
 } from "../data/mockData";
-import { ArrowLeft, Mail, Phone, MapPin, Calendar, ClipboardList, CheckCircle2, Circle, XCircle, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Mail, Phone, MapPin, Calendar, ClipboardList, CheckCircle2, Circle, XCircle, AlertTriangle, Wrench } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/card";
@@ -44,6 +47,32 @@ const GESTURE_LABELS: Record<CommercialGestureType, string> = {
   "frais-annules": "Frais annulés",
   autre: "Autre",
 };
+
+const INTERVENTION_TYPE_LABELS: Record<InterventionType, string> = {
+  activation: "Activation",
+  depannage: "Dépannage",
+  demenagement: "Déménagement",
+  maintenance: "Maintenance",
+};
+
+const INTERVENTION_STATUS_STYLES: Record<InterventionStatus, string> = {
+  "planifié": "bg-blue-100 text-blue-700",
+  "en cours": "bg-amber-100 text-amber-700",
+  "terminée": "bg-green-100 text-green-700",
+  "annulé": "bg-gray-100 text-gray-600",
+};
+
+function getInterventionDate(intervention: (typeof mockClientInterventions)[number]): string {
+  return intervention.completedAt ?? intervention.scheduledDate ?? intervention.createdAt;
+}
+
+function formatInterventionDate(value: string | null): string {
+  if (!value) return "Non renseignée";
+  return new Date(value).toLocaleString("fr-FR", {
+    dateStyle: "medium",
+    ...(value.includes("T") || value.includes(" ") ? { timeStyle: "short" as const } : {}),
+  });
+}
 
 function isDiscountActive(discount: Discount, today = new Date()): boolean {
   const start = new Date(discount.dateAjout);
@@ -84,6 +113,7 @@ export function ClientDetail() {
   const client = mockClients.find((c) => c.id === id);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  const [showRaccordementInterventions, setShowRaccordementInterventions] = useState(false);
 
   if (!client) {
     return (
@@ -100,6 +130,30 @@ export function ClientDetail() {
 
   const clientInvoices = mockInvoices.filter((inv) => inv.clientId === id);
   const clientActivations = mockActivations.filter((act) => act.clientId === id);
+  const activationIds = new Set(clientActivations.map((activation) => activation.id));
+  const raccordementInterventions = mockClientInterventions
+    .filter(
+      (intervention) =>
+        intervention.clientId === id &&
+        intervention.motif === "raccordement" &&
+        intervention.activationId !== null &&
+        activationIds.has(intervention.activationId),
+    )
+    .sort((left, right) =>
+      new Date(getInterventionDate(right)).getTime() -
+      new Date(getInterventionDate(left)).getTime()
+    );
+  const clientInterventions = mockClientInterventions
+    .filter(
+      (intervention) =>
+        intervention.clientId === id &&
+        intervention.status === "terminée" &&
+        Boolean(intervention.comment.trim()),
+    )
+    .sort((left, right) =>
+      new Date(getInterventionDate(right)).getTime() -
+      new Date(getInterventionDate(left)).getTime()
+    );
   const offer = mockOffers.find((item) => item.id === client.offer_id);
   const clientStatus = getClientStatus(client.status_id);
   const equipments = mockEquipments.filter((item) => item.clientId === client.id);
@@ -357,8 +411,78 @@ export function ClientDetail() {
                     </Button>
                   </Link>
 
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button className="w-full" variant="outline">
+                        <Wrench className="h-4 w-4 mr-2" />
+                        Voir les interventions
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <Wrench className="h-5 w-5 text-blue-600" />
+                          Interventions
+                        </DialogTitle>
+                        <p className="text-sm text-gray-500 mt-1">
+                          {client.firstName} {client.lastName} — {client.clientNumber}
+                        </p>
+                      </DialogHeader>
+
+                      {clientInterventions.length === 0 ? (
+                        <p className="py-6 text-center text-sm text-gray-500">
+                          Aucune intervention terminée avec commentaire pour ce client.
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {clientInterventions.map((intervention) => (
+                            <article key={intervention.id} className="rounded-lg border p-4">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-semibold">
+                                    {INTERVENTION_TYPE_LABELS[intervention.interventionType]}
+                                  </p>
+                                  <p className="mt-1 text-sm text-gray-500">
+                                    {intervention.completedAt
+                                      ? `Terminée le ${formatInterventionDate(intervention.completedAt)}`
+                                      : `Prévue le ${formatInterventionDate(intervention.scheduledDate)}`}
+                                  </p>
+                                </div>
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${INTERVENTION_STATUS_STYLES[intervention.status]}`}>
+                                  {intervention.status}
+                                </span>
+                              </div>
+                              {intervention.technician && (
+                                <p className="mt-3 text-sm text-gray-700">
+                                  <span className="font-medium">Technicien : </span>
+                                  {intervention.technician}
+                                </p>
+                              )}
+                              <p className="mt-2 text-sm text-gray-600">{intervention.comment}</p>
+                              {intervention.postInterventionStatus && (
+                                <p className={`mt-3 text-sm font-medium ${intervention.postInterventionStatus === "ok" ? "text-green-700" : "text-red-700"}`}>
+                                  Résultat : {intervention.postInterventionStatus === "ok" ? "Conforme" : "Non conforme"}
+                                </p>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      )}
+
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Fermer</Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+
                   {/* Activation procedures dialog */}
-                  <Dialog onOpenChange={() => { setCancelConfirm(false); setCancelled(false); }}>
+                  <Dialog onOpenChange={() => {
+                    setCancelConfirm(false);
+                    setCancelled(false);
+                    setShowRaccordementInterventions(false);
+                  }}>
                     <DialogTrigger asChild>
                       <Button className="w-full" variant="outline">
                         <ClipboardList className="h-4 w-4 mr-2" />
@@ -391,6 +515,78 @@ export function ClientDetail() {
                         </div>
                       ) : (
                         <>
+                          <div className="space-y-3">
+                            <Button
+                              className="w-full"
+                              variant="outline"
+                              aria-expanded={showRaccordementInterventions}
+                              onClick={() => setShowRaccordementInterventions((visible) => !visible)}
+                            >
+                              <Wrench className="h-4 w-4 mr-2" />
+                              {showRaccordementInterventions
+                                ? "Masquer les interventions de raccordement"
+                                : "Afficher les interventions de raccordement"}
+                            </Button>
+
+                            {showRaccordementInterventions && (
+                              raccordementInterventions.length === 0 ? (
+                                <p className="rounded-lg border bg-gray-50 px-4 py-3 text-center text-sm text-gray-500">
+                                  Aucune intervention de raccordement liée aux activations de ce client.
+                                </p>
+                              ) : (
+                                <div className="space-y-3">
+                                  {raccordementInterventions.map((intervention) => {
+                                    const activation = clientActivations.find(
+                                      (item) => item.id === intervention.activationId,
+                                    );
+                                    const hasCompletedComment =
+                                      intervention.status === "terminée" &&
+                                      Boolean(intervention.comment.trim());
+
+                                    return (
+                                      <article key={intervention.id} className="rounded-lg border p-4">
+                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                          <div>
+                                            <p className="font-semibold">Raccordement</p>
+                                            {activation && (
+                                              <p className="mt-1 text-sm text-gray-500">
+                                                {activation.serviceType}
+                                              </p>
+                                            )}
+                                            <p className="mt-1 text-sm text-gray-500">
+                                              {intervention.completedAt
+                                                ? `Terminée le ${formatInterventionDate(intervention.completedAt)}`
+                                                : `Prévue le ${formatInterventionDate(intervention.scheduledDate)}`}
+                                            </p>
+                                          </div>
+                                          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${INTERVENTION_STATUS_STYLES[intervention.status]}`}>
+                                            {intervention.status}
+                                          </span>
+                                        </div>
+                                        {intervention.technician && (
+                                          <p className="mt-3 text-sm text-gray-700">
+                                            <span className="font-medium">Technicien : </span>
+                                            {intervention.technician}
+                                          </p>
+                                        )}
+                                        {hasCompletedComment && (
+                                          <p className="mt-2 text-sm text-gray-600">
+                                            {intervention.comment}
+                                          </p>
+                                        )}
+                                        {intervention.postInterventionStatus && (
+                                          <p className={`mt-3 text-sm font-medium ${intervention.postInterventionStatus === "ok" ? "text-green-700" : "text-red-700"}`}>
+                                            Résultat : {intervention.postInterventionStatus === "ok" ? "Conforme" : "Non conforme"}
+                                          </p>
+                                        )}
+                                      </article>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            )}
+                          </div>
+
                           {/* Progress bar */}
                           <div className="flex items-center gap-1 mb-2">
                             {mockActivationProcedures.map((step, i) => (

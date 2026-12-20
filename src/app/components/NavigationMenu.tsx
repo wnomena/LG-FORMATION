@@ -8,15 +8,19 @@ import {
   Home,
   Gift,
   Percent,
+  UserPlus,
+  Wrench,
 } from "lucide-react";
 import { cn } from "./ui/utils";
 
 const menuItems = [
+  { icon: UserPlus, label: "Nouveau client", path: "/new-client" },
   { icon: Briefcase, label: "Fiche client", path: "/commercial" },
   { icon: Gift, label: "Gestes Commerciaux", path: "/commercial-gesture" },
   { icon: Percent, label: "Remises", path: "/discount" },
   { icon: FileText, label: "Gestion Factures", path: "/invoices" },
   { icon: Activity, label: "Suivi Activation", path: "/activation" },
+  { icon: Wrench, label: "Suivi interventions", path: "/interventions" },
   { icon: Truck, label: "Déménagement", path: "/moving" },
   { icon: XCircle, label: "Résiliation", path: "/termination" },
   { icon: Home, label: "Moi", path: "/" },

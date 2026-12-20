@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { AddressGeocoder } from "../components/AddressGeocoder";
 import { Textarea } from "../components/ui/textarea";
 import { Badge } from "../components/ui/badge";
 import {
@@ -20,6 +21,7 @@ import {
 import { useEffect, useState } from "react";
 import { getClientStatus, mockClients, mockMovings, type Moving as MovingType } from "../data/mockData";
 import { getInvoicePaymentBlockMessage } from "../utils/billing";
+import type { GeocodedAddress } from "../utils/geocoding";
 
 type MovingStatus = MovingType["status"];
 type StepStatus = "done" | "in_progress" | "pending" | "failed";
@@ -63,6 +65,8 @@ export function Moving() {
   const [selectedClient, setSelectedClient] = useState<typeof mockClients[0] | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [newAddressVerified, setNewAddressVerified] = useState(false);
+  const [addressInputKey, setAddressInputKey] = useState(0);
   const [formData, setFormData] = useState({
     newAddress: "",
     newCity: "",
@@ -161,11 +165,14 @@ export function Moving() {
     setSearchQuery("");
     setShowSuggestions(false);
     setSubmitted(false);
+    setNewAddressVerified(false);
+    setAddressInputKey((current) => current + 1);
     setFormData({ newAddress: "", newCity: "", newPostalCode: "", movingDate: "", notes: "" });
   };
 
   const isFormValid =
     !!selectedClient &&
+    newAddressVerified &&
     formData.newAddress.trim() &&
     formData.newCity.trim() &&
     formData.newPostalCode.trim() &&
@@ -337,23 +344,19 @@ export function Moving() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="newAddress">Rue *</Label>
-                    <Input id="newAddress" placeholder="42 Avenue des Champs" value={formData.newAddress}
-                      onChange={(e) => setFormData({ ...formData, newAddress: e.target.value })} required />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="newPostalCode">Code postal *</Label>
-                      <Input id="newPostalCode" placeholder="69001" value={formData.newPostalCode}
-                        onChange={(e) => setFormData({ ...formData, newPostalCode: e.target.value })} required />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="newCity">Ville *</Label>
-                      <Input id="newCity" placeholder="Lyon" value={formData.newCity}
-                        onChange={(e) => setFormData({ ...formData, newCity: e.target.value })} required />
-                    </div>
-                  </div>
+                  <AddressGeocoder
+                    key={addressInputKey}
+                    idPrefix="moving-address"
+                    onAddressChange={(address: GeocodedAddress | null) => {
+                      setNewAddressVerified(Boolean(address));
+                      setFormData((current) => ({
+                        ...current,
+                        newAddress: address?.address ?? "",
+                        newCity: address?.city ?? "",
+                        newPostalCode: address?.postalCode ?? "",
+                      }));
+                    }}
+                  />
                   <div className="space-y-2">
                     <Label htmlFor="movingDate">Date de déménagement *</Label>
                     <Input id="movingDate" type="date" value={formData.movingDate}

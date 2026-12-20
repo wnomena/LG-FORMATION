@@ -1,0 +1,6 @@
+pour la prochaine étape, ajustement des parcours d'activation pour l'ajout des commentaires pour chaque parcours que ce soit ok ou non ok, il faut noter que le nombre de commentaire et de tentaive par parcours peut grandement varier, du coup il es mieux de les afficher dans une page dédié.
+
+Coté base de données, il y a déjà la table avec les foregin keu nécessaire contenant l'activationLog pour le client.
+
+IL faut aussi créer un page pour une prise de rendez vous pour les interventions.
+

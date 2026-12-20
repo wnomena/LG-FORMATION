@@ -1,17 +1,20 @@
 import { Link, useNavigate } from "react-router";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, UserPlus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { AddressGeocoder } from "../components/AddressGeocoder";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
+import { mockOffers } from "../data/mockData";
 import { useState } from "react";
+import type { GeocodedAddress } from "../utils/geocoding";
 
 export function NewClient() {
   const navigate = useNavigate();
@@ -24,12 +27,33 @@ export function NewClient() {
     city: "",
     postalCode: "",
     department: "",
-    contractType: "",
-    status: "en cours",
   });
+  const [selectedOfferId, setSelectedOfferId] = useState<number | null>(null);
+  const [isOfferDialogOpen, setIsOfferDialogOpen] = useState(false);
+  const [offerError, setOfferError] = useState("");
+  const [selectedAddress, setSelectedAddress] = useState<GeocodedAddress | null>(null);
+  const selectedOffer = mockOffers.find((offer) => offer.id === selectedOfferId);
+
+  const handleAddressChange = (address: GeocodedAddress | null) => {
+    setSelectedAddress(address);
+    setFormData((current) => ({
+      ...current,
+      address: address?.address ?? "",
+      city: address?.city ?? "",
+      postalCode: address?.postalCode ?? "",
+      department: address?.department ?? "",
+    }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedAddress) {
+      return;
+    }
+    if (!selectedOffer) {
+      setOfferError("Veuillez choisir une offre.");
+      return;
+    }
     // Simulate form submission
     alert("Nouveau client créé avec succès pour formation");
     navigate("/");
@@ -130,66 +154,7 @@ export function NewClient() {
               {/* Adresse */}
               <div className="space-y-4">
                 <h3 className="font-semibold text-lg border-b pb-2">Adresse</h3>
-
-                <div className="space-y-2">
-                  <Label htmlFor="address">Adresse complète *</Label>
-                  <Input
-                    id="address"
-                    placeholder="15 Rue de la Paix"
-                    value={formData.address}
-                    onChange={(e) =>
-                      setFormData({ ...formData, address: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="postalCode">Code postal *</Label>
-                    <Input
-                      id="postalCode"
-                      placeholder="75001"
-                      value={formData.postalCode}
-                      onChange={(e) => {
-                        const postalCode = e.target.value;
-                        setFormData({
-                          ...formData,
-                          postalCode,
-                          department: postalCode.substring(0, 2),
-                        });
-                      }}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="city">Ville *</Label>
-                    <Input
-                      id="city"
-                      placeholder="Paris"
-                      value={formData.city}
-                      onChange={(e) =>
-                        setFormData({ ...formData, city: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="department">Département *</Label>
-                    <Input
-                      id="department"
-                      placeholder="75"
-                      value={formData.department}
-                      onChange={(e) =>
-                        setFormData({ ...formData, department: e.target.value })
-                      }
-                      required
-                      readOnly
-                    />
-                  </div>
-                </div>
+                <AddressGeocoder idPrefix="client-address" onAddressChange={handleAddressChange} />
               </div>
 
               {/* Informations du contrat */}
@@ -198,49 +163,88 @@ export function NewClient() {
                   Informations du contrat
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="contractType">Type de contrat *</Label>
-                    <Select
-                      value={formData.contractType}
-                      onValueChange={(value) =>
-                        setFormData({ ...formData, contractType: value })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sélectionnez un type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Fibre Pro">Fibre Pro</SelectItem>
-                        <SelectItem value="Fibre Perso">Fibre Perso</SelectItem>
-                        <SelectItem value="ADSL">ADSL</SelectItem>
-                        <SelectItem value="4G Box">4G Box</SelectItem>
-                        <SelectItem value="Satellite">Satellite</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="status">Statut *</Label>
-                    <Select
-                      value={formData.status}
-                      onValueChange={(value) =>
-                        setFormData({ ...formData, status: value })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="en cours">En cours</SelectItem>
-                        <SelectItem value="actif">Actif</SelectItem>
-                        <SelectItem value="inactif">Inactif</SelectItem>
-                        <SelectItem value="suspendu">Suspendu</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="space-y-2">
+                  <Label htmlFor="offer-selection">Offre *</Label>
+                  <Button
+                    id="offer-selection"
+                    type="button"
+                    variant="outline"
+                    aria-haspopup="dialog"
+                    aria-expanded={isOfferDialogOpen}
+                    onClick={() => setIsOfferDialogOpen(true)}
+                    className="w-full justify-between font-normal"
+                  >
+                    <span>
+                      {selectedOffer
+                        ? `${selectedOffer.name} - ${selectedOffer.price.toFixed(2)} €/mois`
+                        : "Choisir une offre"}
+                    </span>
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                  {selectedOffer && (
+                    <p className="text-sm text-gray-500">
+                      Engagement : {selectedOffer.engagement}
+                    </p>
+                  )}
+                  {offerError && (
+                    <p role="alert" className="text-sm text-red-600">
+                      {offerError}
+                    </p>
+                  )}
                 </div>
               </div>
+
+              <Dialog
+                open={isOfferDialogOpen}
+                onOpenChange={setIsOfferDialogOpen}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Choisir une offre</DialogTitle>
+                    <DialogDescription>
+                      Sélectionnez l’offre à souscrire pour ce client.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-3">
+                    {mockOffers.map((offer) => {
+                      const isSelected = selectedOfferId === offer.id;
+
+                      return (
+                        <button
+                          key={offer.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setSelectedOfferId(offer.id);
+                            setOfferError("");
+                            setIsOfferDialogOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-md border p-4 text-left transition-colors hover:bg-gray-50 ${
+                            isSelected
+                              ? "border-blue-600 bg-blue-50"
+                              : "border-gray-200"
+                          }`}
+                        >
+                          <span>
+                            <span className="block font-semibold">
+                              {offer.name}
+                            </span>
+                            <span className="mt-1 block text-sm text-gray-500">
+                              {offer.price.toFixed(2)} €/mois · {offer.engagement}
+                            </span>
+                          </span>
+                          {isSelected && (
+                            <Check
+                              aria-hidden="true"
+                              className="h-5 w-5 text-blue-600"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </DialogContent>
+              </Dialog>
 
               {/* Info box */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">

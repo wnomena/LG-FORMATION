@@ -114,6 +114,26 @@ export interface Activation {
   technician?: string;
 }
 
+export type InterventionType = "activation" | "depannage" | "demenagement" | "maintenance";
+export type InterventionMotif = "raccordement" | "dépannage" | "déménagement";
+export type InterventionStatus = "planifié" | "en cours" | "terminée" | "annulé";
+
+export interface ClientIntervention {
+  id: string;
+  clientId: string;
+  activationId: string | null;
+  motif: InterventionMotif;
+  interventionType: InterventionType;
+  technician: string | null;
+  scheduledDate: string | null;
+  completedAt: string | null;
+  status: InterventionStatus;
+  postInterventionStatus: "ok" | "ko" | null;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MovingStep {
   id: string;
   label: string;
@@ -514,6 +534,69 @@ export const mockActivations: Activation[] = [
     scheduledDate: "2024-01-15",
     status: "terminée",
     technician: "Julie Moreau",
+  },
+];
+
+export const mockClientInterventions: ClientIntervention[] = [
+  {
+    id: "int-001",
+    clientId: "1",
+    activationId: "act-002",
+    motif: "raccordement",
+    interventionType: "maintenance",
+    technician: "Julie Moreau",
+    scheduledDate: "2026-11-28T13:00:00",
+    completedAt: "2026-11-28T14:12:00",
+    status: "terminée",
+    postInterventionStatus: "ok",
+    comment: "Vérification d’une baisse intermittente du débit signalée par le client.",
+    createdAt: "2026-11-20T09:30:00",
+    updatedAt: "2026-11-28T14:12:00",
+  },
+  {
+    id: "int-002",
+    clientId: "1",
+    activationId: null,
+    motif: "dépannage",
+    interventionType: "depannage",
+    technician: "Marc Lefebvre",
+    scheduledDate: "2026-12-23T09:00:00",
+    completedAt: null,
+    status: "planifié",
+    postInterventionStatus: null,
+    comment: "",
+    createdAt: "2026-12-18T10:15:00",
+    updatedAt: "2026-12-18T10:15:00",
+  },
+  {
+    id: "int-003",
+    clientId: "2",
+    activationId: null,
+    motif: "déménagement",
+    interventionType: "demenagement",
+    technician: "Sophie Bernard",
+    scheduledDate: "2026-10-14T08:30:00",
+    completedAt: "2026-10-14T11:05:00",
+    status: "terminée",
+    postInterventionStatus: "ok",
+    comment: "Raccordement réalisé à la nouvelle adresse et accès vérifié.",
+    createdAt: "2026-10-01T14:20:00",
+    updatedAt: "2026-10-14T11:05:00",
+  },
+  {
+    id: "int-004",
+    clientId: "3",
+    activationId: "act-001",
+    motif: "raccordement",
+    interventionType: "activation",
+    technician: "Marc Lefebvre",
+    scheduledDate: "2026-12-19T10:00:00",
+    completedAt: null,
+    status: "en cours",
+    postInterventionStatus: null,
+    comment: "",
+    createdAt: "2026-12-10T08:45:00",
+    updatedAt: "2026-12-19T10:00:00",
   },
 ];
 
